@@ -1,0 +1,15 @@
+galaxy_info:
+  namespace: "froeschke"
+  role_name: "docker_vaultwarden"
+  author: Luca Fröschke
+  description: Setup and configure Vaultwarden with Docker
+  license: "MIT"
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+
+  galaxy_tags: []
+
+dependencies: []

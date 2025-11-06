@@ -1,0 +1,25 @@
+---
+- name: Ensure base directory exists
+  file:
+    path: "{{ vaultwarden_base_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Ensure Vaultwarden data directories exists
+  loop:
+    - data
+  file:
+    path: "{{ vaultwarden_base_dir }}/{{ item }}"
+    state: directory
+    mode: "0700"
+
+- name: Deploy Vaultwarden docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ vaultwarden_base_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Start Vaultwarden with Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ vaultwarden_base_dir }}"
+    state: present
