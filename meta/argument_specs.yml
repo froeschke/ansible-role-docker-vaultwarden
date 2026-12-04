@@ -1,0 +1,63 @@
+---
+argument_specs:
+  main:
+    short_description: Run Vaultwarden with Docker Compose
+    options:
+      vaultwarden_version:
+        type: str
+        description: Vaultwarden image tag.
+      vaultwarden_base_dir:
+        type: path
+        description: Host directory for the Compose project.
+      vaultwarden_data_dir:
+        type: path
+        description: Host directory mounted at /data in the container.
+      vaultwarden_domain:
+        type: str
+        description: Public hostname or full URL.
+      vaultwarden_signups:
+        type: bool
+        description: Allow users to register.
+      vaultwarden_websocket:
+        type: bool
+        description: Enable WebSocket notifications.
+      vaultwarden_docker_env:
+        type: list
+        elements: str
+        no_log: true
+        description: Additional container environment entries in NAME=value form.
+      vaultwarden_push_notifications:
+        type: bool
+        description: Enable mobile push notifications.
+      vaultwarden_push_installation_id:
+        type: str
+        no_log: true
+        description: Bitwarden installation ID for mobile push notifications.
+      vaultwarden_push_installation_key:
+        type: str
+        no_log: true
+        description: Bitwarden installation key for mobile push notifications.
+      vaultwarden_push_relay_uri:
+        type: str
+        description: Bitwarden push relay URL.
+      vaultwarden_push_identity_uri:
+        type: str
+        description: Bitwarden push identity URL.
+      vaultwarden_traefik_enabled:
+        type: bool
+        description: Enable Traefik routing and attach to its shared Docker network.
+      vaultwarden_traefik_host:
+        type: str
+        description: Hostname used by the Traefik router.
+      vaultwarden_traefik_entrypoint:
+        type: str
+        description: Traefik entry point for HTTPS requests.
+      vaultwarden_traefik_network:
+        type: str
+        description: Name of the existing Docker network shared with Traefik.
+      vaultwarden_traefik_certresolver:
+        type: str
+        description: Traefik certificate resolver. An empty string omits the resolver label.
+      vaultwarden_expose_port:
+        type: raw
+        description: Docker Compose port mapping or false to leave the port unpublished.

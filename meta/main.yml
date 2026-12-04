@@ -1,3 +1,4 @@
+---
 galaxy_info:
   namespace: "froeschke"
   role_name: "docker_vaultwarden"

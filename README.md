@@ -1,52 +1,52 @@
-# Ansible Role: role-docker-vaultwarden
+# Ansible role for Vaultwarden
 
-Setup and configure Vaultwarden (Bitwarden compatible server) using Docker Compose.
-This role deploys Vaultwarden, prepares data directories, and can integrate with Traefik.
+Deploys Vaultwarden with Docker Compose on Debian 13 (Trixie). The role creates the host directories, renders and validates the Compose configuration, and converges the service with `docker compose up`. Compose recreates the container when its configuration changes.
 
 ## Requirements
 
-- Docker and docker-compose (the role uses community.docker.docker_compose_v2)
-- A host with a supported Linux distribution (see meta/main.yml for minimum Ansible)
+- Ansible Core 2.15 or later.
+- Docker Engine and the Docker Compose CLI plugin 2.18.0 or later on the managed host.
+- A task user that can manage root-owned files and access Docker. Set `become: true` on the role invocation if needed.
+- The `community.docker` collection. Install the role's dependency from the repository root with `ansible-galaxy collection install -r collections/requirements.yml`.
+- For Traefik, an existing shared Docker network and a Traefik instance with the Docker provider enabled.
 
-## Role Variables
+## Role variables
 
-The important variables and their defaults (see defaults/main.yml):
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `vaultwarden_version` | `"1.37.5"` | Vaultwarden image tag. Set an explicit tag when coordinating upgrades. |
+| `vaultwarden_base_dir` | `/opt/vaultwarden` | Absolute path to the Compose project. |
+| `vaultwarden_data_dir` | `{{ vaultwarden_base_dir }}/data` | Absolute path to the persistent data directory mounted at `/data`. |
+| `vaultwarden_domain` | Traefik host when enabled, otherwise the managed host's hostname | Public hostname or full URL. Bare hostnames use HTTPS. Hostname defaults fall back to the inventory name if facts are unavailable. |
+| `vaultwarden_signups` | `false` | Allow account registration. |
+| `vaultwarden_websocket` | `true` | Enable WebSocket notifications on the main HTTP port. |
+| `vaultwarden_docker_env` | `[]` | Extra environment strings in `NAME=value` form. The legacy spelling `vautlwarden_docker_env` is used as a fallback. |
+| `vaultwarden_push_notifications` | `false` | Enable mobile push notifications. |
+| `vaultwarden_push_installation_id` | `""` | Bitwarden push installation ID, required when push is enabled. |
+| `vaultwarden_push_installation_key` | `""` | Bitwarden push installation key, required when push is enabled. |
+| `vaultwarden_push_relay_uri` | `https://push.bitwarden.eu` | Bitwarden push relay URL. |
+| `vaultwarden_push_identity_uri` | `https://identity.bitwarden.eu` | Bitwarden push identity URL. |
+| `vaultwarden_traefik_enabled` | `false` | Enable Traefik routing and attach to its shared network. |
+| `vaultwarden_traefik_host` | `vault.<hostname>` | Hostname matched by the Traefik router. |
+| `vaultwarden_traefik_entrypoint` | `websecure` | Traefik HTTPS entry point. |
+| `vaultwarden_traefik_network` | `traefik` | Name of the existing Docker network shared with Traefik. |
+| `vaultwarden_traefik_certresolver` | `letsencrypt` | Traefik certificate resolver. Set to `""` to omit the resolver label. |
+| `vaultwarden_expose_port` | `false` | Optional quoted Compose port mapping, for example `"127.0.0.1:8080:80"`. |
 
-- `vaultwarden_version`: Version/tag of the vaultwarden image (default: "latest")
-- `vaultwarden_base_dir`: Base directory where compose and data are stored (default: "/opt/vaultwarden")
-- `vaultwarden_data_dir`: Data directory mounted into the container (default: "{{ vaultwarden_base_dir }}/data")
-- `vaultwarden_domain`: Domain used for the DOMAIN environment variable inside the container (default: "{{ ansible_hostname }}")
-- `vaultwarden_signups`: Allow user signups (default: false)
-- `vaultwarden_websocket`: Enable websocket support (default: true)
-- `vautlwarden_docker_env`: Additional environment variables to add to the container (default: [])  
-  Note: the variable name in defaults contains a typo (`vautlwarden_docker_env`). Use that name unless you update the defaults file.
-- Push notifications:
-  - `vaultwarden_push_notifications`: Enable push notifications (default: false)
-  - `vaultwarden_push_installation_id`
-  - `vaultwarden_push_installation_key`
-  - `vaultwarden_push_relay_uri` (default: "https://push.bitwarden.eu")
-  - `vaultwarden_push_identity_uri` (default: "https://identity.bitwarden.eu")
-- Traefik integration:
-  - `vaultwarden_traefik_enabled`: Enable Traefik labels and network (default: false)
-  - `vaultwarden_traefik_host`: Hostname used for Traefik routing (default: "vault.{{ ansible_hostname }}")
-  - `vaultwarden_traefik_entrypoint`: EntryPoint to use (default: "websecure")
-  - `vaultwarden_traefik_network`: Traefik docker network (default: "traefik")
-  - `vaultwarden_traefik_certresolver`: Certresolver name for TLS (default: "letsencrypt")
-- `vaultwarden_expose_port`: Optionally expose a host port (set to e.g. "8080:80" to publish)
+Store push credentials and sensitive environment values in Ansible Vault or a secret manager. The rendered Compose file is owned by root with mode `0600`. Users with Docker daemon access can inspect the container environment.
 
-## Dependencies
+When changing `vaultwarden_data_dir` for an existing deployment, move the existing data to the new path before applying the role.
 
-- community.docker collection (for docker_compose_v2 module)
+Check mode reports proposed filesystem and Compose file changes. Compose checks service state when the existing file matches the proposed configuration.
 
-## Example Playbook
+## Example
 
 ```yaml
-- hosts: servers
+- name: Deploy Vaultwarden
+  hosts: vaultwarden
   roles:
-    - froeschke.docker_vaultwarden
+    - role: froeschke.docker_vaultwarden
+      become: true
+      vaultwarden_traefik_enabled: true
+      vaultwarden_traefik_host: vault.example.org
 ```
-
-## Notes
-
-- The role deploys a docker-compose.yml template into `{{ vaultwarden_base_dir }}` and manages the service using the community.docker.docker_compose_v2 module.
-- If enabling Traefik integration, ensure the configured Traefik network exists and Traefik is able to reach the Docker socket or access the network.
