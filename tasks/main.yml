@@ -1,25 +1,57 @@
 ---
-- name: Ensure base directory exists
-  file:
+- name: Validate Vaultwarden directory paths
+  ansible.builtin.assert:
+    that:
+      - vaultwarden_base_dir is match('^/[^/]')
+      - vaultwarden_data_dir is match('^/[^/]')
+      - vaultwarden_base_dir.rstrip('/') != vaultwarden_data_dir.rstrip('/')
+    fail_msg: Set distinct absolute paths for the Vaultwarden project and data directories.
+    quiet: true
+
+- name: Validate Vaultwarden push credentials
+  ansible.builtin.assert:
+    that:
+      - vaultwarden_push_installation_id | trim | length > 0
+      - vaultwarden_push_installation_key | trim | length > 0
+    fail_msg: Set both Vaultwarden push installation credentials before enabling push notifications.
+    quiet: true
+  when: vaultwarden_push_notifications | bool
+
+- name: Ensure the Vaultwarden project directory exists
+  ansible.builtin.file:
     path: "{{ vaultwarden_base_dir }}"
     state: directory
+    owner: root
+    group: root
     mode: "0755"
+  register: vaultwarden_project_directory
 
-- name: Ensure Vaultwarden data directories exists
-  loop:
-    - data
-  file:
-    path: "{{ vaultwarden_base_dir }}/{{ item }}"
+- name: Ensure the Vaultwarden data directory exists
+  ansible.builtin.file:
+    path: "{{ vaultwarden_data_dir }}"
     state: directory
+    owner: root
+    group: root
     mode: "0700"
 
-- name: Deploy Vaultwarden docker-compose.yml
-  template:
+- name: Render and validate the Vaultwarden Compose configuration
+  ansible.builtin.template:
     src: docker-compose.yml.j2
     dest: "{{ vaultwarden_base_dir }}/docker-compose.yml"
-    mode: "0644"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: docker compose -f %s config --quiet
+  no_log: true
+  diff: false
+  register: vaultwarden_compose_config
+  when: not ansible_check_mode or not vaultwarden_project_directory.changed
 
-- name: Start Vaultwarden with Docker Compose
+- name: Ensure the Vaultwarden Compose service is running
   community.docker.docker_compose_v2:
     project_src: "{{ vaultwarden_base_dir }}"
+    files:
+      - docker-compose.yml
     state: present
+  no_log: true
+  when: not ansible_check_mode or not (vaultwarden_compose_config.skipped | default(false) or vaultwarden_compose_config.changed)

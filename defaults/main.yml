@@ -1,14 +1,14 @@
 ---
-vaultwarden_version: "latest"
+vaultwarden_version: "1.37.5"
 vaultwarden_base_dir: "/opt/vaultwarden"
 vaultwarden_data_dir: "{{ vaultwarden_base_dir }}/data"
 
-vaultwarden_domain: "{{ ansible_hostname }}"
+vaultwarden_domain: "{{ vaultwarden_traefik_host if vaultwarden_traefik_enabled | bool else ansible_facts.hostname | default(inventory_hostname) }}"
 
 vaultwarden_signups: false
 vaultwarden_websocket: true
 
-vautlwarden_docker_env: []
+vaultwarden_docker_env: "{{ vautlwarden_docker_env | default([]) }}"
 
 vaultwarden_push_notifications: false
 vaultwarden_push_installation_id: ""
@@ -17,7 +17,7 @@ vaultwarden_push_relay_uri: "https://push.bitwarden.eu"
 vaultwarden_push_identity_uri: "https://identity.bitwarden.eu"
 
 vaultwarden_traefik_enabled: false
-vaultwarden_traefik_host: "vault.{{ ansible_hostname }}"
+vaultwarden_traefik_host: "vault.{{ ansible_facts.hostname | default(inventory_hostname) }}"
 vaultwarden_traefik_entrypoint: "websecure"
 vaultwarden_traefik_network: "traefik"
 vaultwarden_traefik_certresolver: "letsencrypt"

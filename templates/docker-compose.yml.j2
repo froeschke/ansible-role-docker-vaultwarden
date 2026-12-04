@@ -1,39 +1,53 @@
+{% set vaultwarden_public_url = vaultwarden_domain if vaultwarden_domain is match('^https?://') else 'https://' ~ vaultwarden_domain %}
+{% set vaultwarden_environment = [
+  'SIGNUPS_ALLOWED=' ~ (vaultwarden_signups | bool | string | lower),
+  'ENABLE_WEBSOCKET=' ~ (vaultwarden_websocket | bool | string | lower),
+  'PUSH_ENABLED=' ~ (vaultwarden_push_notifications | bool | string | lower),
+  'PUSH_INSTALLATION_ID=' ~ vaultwarden_push_installation_id,
+  'PUSH_INSTALLATION_KEY=' ~ vaultwarden_push_installation_key,
+  'PUSH_RELAY_URI=' ~ vaultwarden_push_relay_uri,
+  'PUSH_IDENTITY_URI=' ~ vaultwarden_push_identity_uri,
+  'DOMAIN=' ~ vaultwarden_public_url,
+] %}
 services:
   vaultwarden:
     restart: unless-stopped
-    image: vaultwarden/server:{{ vaultwarden_version }}
+    image: {{ ('vaultwarden/server:' ~ vaultwarden_version) | to_json }}
     networks:
-{% if vaultwarden_traefik_enabled %}
+{% if vaultwarden_traefik_enabled | bool %}
       - traefik
 {% endif %}
       - default
 {% if vaultwarden_expose_port %}
     ports:
-    - {{ vaultwarden_expose_port }}
+      - {{ vaultwarden_expose_port | string | to_json }}
 {% endif %}
     environment:
-      - SIGNUPS_ALLOWED={{ vaultwarden_signups|string|lower }}
-      - WEBSOCKET_ENABLED={{ vaultwarden_websocket|string|lower }}
-      - PUSH_ENABLED={{ vaultwarden_push_notifications|string|lower }}
-      - PUSH_INSTALLATION_ID={{ vaultwarden_push_installation_id }}
-      - PUSH_INSTALLATION_KEY={{ vaultwarden_push_installation_key }}
-      - PUSH_RELAY_URI={{ vaultwarden_push_relay_uri }}
-      - PUSH_IDENTITY_URI={{ vaultwarden_push_identity_uri }}
-      - DOMAIN=https://{{ vaultwarden_domain }}
+{% for entry in vaultwarden_environment + vaultwarden_docker_env %}
+      - {{ entry | replace('$', '$$') | to_json(ensure_ascii=false) }}
+{% endfor %}
     volumes:
-      - {{ vaultwarden_data_dir }}:/data
+      - type: bind
+        source: {{ vaultwarden_data_dir | replace('$', '$$') | to_json(ensure_ascii=false) }}
+        target: /data
+        bind:
+          create_host_path: false
     labels:
-      - "traefik.enable={{ vaultwarden_traefik_enabled|string|lower }}"
-      - "traefik.http.routers.vaultwarden.entrypoints={{ vaultwarden_traefik_entrypoint }}"
-      - "traefik.http.routers.vaultwarden.rule=Host(`{{ vaultwarden_traefik_host }}`)"
+      - "traefik.enable={{ vaultwarden_traefik_enabled | bool | string | lower }}"
+{% if vaultwarden_traefik_enabled | bool %}
+      - {{ ('traefik.http.routers.vaultwarden.entrypoints=' ~ vaultwarden_traefik_entrypoint) | to_json }}
+      - {{ ('traefik.http.routers.vaultwarden.rule=Host(`' ~ vaultwarden_traefik_host ~ '`)') | to_json }}
       - "traefik.http.routers.vaultwarden.tls=true"
       - "traefik.http.services.vaultwarden.loadbalancer.server.port=80"
-      - "traefik.docker.network={{ vaultwarden_traefik_network }}"
-      - "traefik.http.routers.vaultwarden.tls.certresolver={{ vaultwarden_traefik_certresolver }}"
+      - {{ ('traefik.docker.network=' ~ vaultwarden_traefik_network) | to_json }}
+{% if vaultwarden_traefik_certresolver %}
+      - {{ ('traefik.http.routers.vaultwarden.tls.certresolver=' ~ vaultwarden_traefik_certresolver) | to_json }}
+{% endif %}
+{% endif %}
 
+{% if vaultwarden_traefik_enabled | bool %}
 networks:
-  default:
-{% if vaultwarden_traefik_enabled %}
-  {{ vaultwarden_traefik_network }}:
+  traefik:
+    name: {{ vaultwarden_traefik_network | to_json }}
     external: true
 {% endif %}
